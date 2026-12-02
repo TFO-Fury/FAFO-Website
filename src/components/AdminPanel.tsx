@@ -17,8 +17,6 @@ import {
   Ticket,
   Ban,
   Zap,
-  BarChart3,
-  CreditCard,
   TrendingUp,
   Hexagon,
   DollarSign,
@@ -40,10 +38,7 @@ interface AdminPanelProps {
 
 const TABS = [
   { id: 'users', label: 'Users', icon: <UsersIcon className="w-3.5 h-3.5" /> },
-  { id: 'orders', label: 'Orders', icon: <CreditCard className="w-3.5 h-3.5" /> },
-  { id: 'revenue', label: 'Revenue', icon: <BarChart3 className="w-3.5 h-3.5" /> },
   { id: 'analytics', label: 'Analytics', icon: <TrendingUp className="w-3.5 h-3.5" /> },
-  { id: 'subscriptions', label: 'Subscriptions', icon: <Zap className="w-3.5 h-3.5" /> },
   { id: 'cdkeys', label: 'CD Keys', icon: <Ticket className="w-3.5 h-3.5" /> },
   { id: 'specs', label: 'Specs', icon: <Wrench className="w-3.5 h-3.5" /> }
 ];
@@ -522,7 +517,7 @@ export function AdminPanel({ onViewUser, isOwner = false }: AdminPanelProps) {
           </button>
         </div>
 
-        {activeTab !== 'users' && activeTab !== 'cdkeys' && activeTab !== 'specs' && activeTab !== 'payout' && (
+        {activeTab === 'analytics' && (
           <AnalyticsDashboard onSelectUser={(email) => { setSearchTerm(email); setActiveTab('users'); }} />
         )}
 
