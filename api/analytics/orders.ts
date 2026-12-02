@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getDb } from '../_lib/firebase-admin.js';
 import { requireAdmin } from '../_lib/auth.js';
+import { getStaffUserIds } from '../_lib/staff.js';
 
 function startOfMonth(d: Date): Date {
   const r = new Date(d);
@@ -35,7 +36,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .limit(500)
       .get();
 
-    const orders = snapshot.docs.map(doc => {
+    // Staff orders are almost all $0 comp grants; leave them out of the customer order list.
+    const staffIds = await getStaffUserIds(firestore);
+    const orders = snapshot.docs.filter(doc => !staffIds.has(doc.data().userId)).map(doc => {
       const d = doc.data();
       return {
         id: doc.id,

@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getDb } from '../_lib/firebase-admin.js';
 import { requireAdmin } from '../_lib/auth.js';
 import { countedAmount, buildPayout } from '../_lib/payout.js';
+import { isStaff } from '../_lib/staff.js';
 
 function startOfDay(d: Date): Date {
   const r = new Date(d);
@@ -139,6 +140,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let singleSubscribers = 0;
     usersSnap.docs.forEach(doc => {
       const d = doc.data();
+      if (isStaff(d)) return; // staff have comp AIO; count paying customers only
       if (d.accountStatus !== 'active') return;
       if (d.aioExpires) {
         const exp = d.aioExpires.toDate ? d.aioExpires.toDate() : new Date(d.aioExpires);

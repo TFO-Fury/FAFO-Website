@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getDb } from '../_lib/firebase-admin.js';
 import { requireAdmin } from '../_lib/auth.js';
 import { SPEC_TO_CLASS } from '../_lib/wow-classes.js';
+import { isStaff } from '../_lib/staff.js';
 
 // What % of recently-active players are on each spec, for the Analytics tab's
 // Spec Popularity chart. "Active" = pinged the manager at least once in the
@@ -19,7 +20,6 @@ import { SPEC_TO_CLASS } from '../_lib/wow-classes.js';
 
 const WINDOW_DAYS = 30;
 const DAY_MS = 86400000;
-const STAFF_ROLES = new Set(['owner', 'admin']);
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
@@ -44,7 +44,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     await Promise.all(activeUsersSnap.docs.map(async userDoc => {
       // Staff (owner + admins, which includes the trusted tester) test many specs,
       // which would skew a chart meant to show what customers play.
-      if (STAFF_ROLES.has(userDoc.data().role)) return;
+      if (isStaff(userDoc.data())) return;
       const pingsSnap = await userDoc.ref.collection('pings')
         .where('at', '>=', cutoff)
         .get();
