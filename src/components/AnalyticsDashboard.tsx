@@ -42,7 +42,7 @@ interface RevenueData {
 const timeFilters = [
   { label: 'Previous Month', days: -1 },
   { label: 'This Month', days: 0 },
-  { label: 'This Year', days: 365 }
+  { label: 'This Year', days: -2 }
 ];
 
 interface SpecPopularity {

@@ -27,7 +27,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const firestore = await getDb();
-    // days=-1 previous month, 0 this month, N trailing days (see ../_lib/date-range.ts).
+    // days=-1 previous month, 0 this month, -2 this year, N trailing days (see ../_lib/date-range.ts).
     const { days = '30' } = req.query as { days?: string };
     const { start: cutoff, end: rangeEnd } = analyticsRange(days);
 
