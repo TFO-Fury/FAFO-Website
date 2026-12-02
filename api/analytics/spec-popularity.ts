@@ -17,7 +17,7 @@ import { SPEC_TO_CLASS } from '../_lib/wow-classes.js';
 // would need a manually-enabled collection-group index with no code path to
 // set that up. At this user count the fan-out is cheap.
 
-const WINDOW_DAYS = 7;
+const WINDOW_DAYS = 30;
 const DAY_MS = 86400000;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
