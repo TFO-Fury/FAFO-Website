@@ -1,18 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getDb } from '../_lib/firebase-admin.js';
 import { requireAdmin } from '../_lib/auth.js';
+import { analyticsRange, startOfMonth } from '../_lib/date-range.js';
 import { countedAmount, buildPayout } from '../_lib/payout.js';
 import { isStaff } from '../_lib/staff.js';
 
 function startOfDay(d: Date): Date {
   const r = new Date(d);
-  r.setHours(0, 0, 0, 0);
-  return r;
-}
-
-function startOfMonth(d: Date): Date {
-  const r = new Date(d);
-  r.setDate(1);
   r.setHours(0, 0, 0, 0);
   return r;
 }
@@ -33,20 +27,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const firestore = await getDb();
-    // "This Month" sends days=0 as a sentinel for "since the 1st of the
-    // current calendar month" - `parseInt('0', 10) || 30` previously treated
-    // that 0 as falsy and silently fell back to the same 30-day window as
-    // the "30 Days" filter, making the two show identical numbers.
+    // days=-1 previous month, 0 this month, N trailing days (see ../_lib/date-range.ts).
     const { days = '30' } = req.query as { days?: string };
-    const daysNum = days === '0' ? 0 : (parseInt(days, 10) || 30);
-    const cutoff = daysNum === 0 ? startOfMonth(new Date()) : (() => {
-      const c = new Date();
-      c.setDate(c.getDate() - daysNum);
-      return c;
-    })();
+    const { start: cutoff, end: rangeEnd } = analyticsRange(days);
 
-    const snapshot = await firestore.collection('orders')
-      .where('createdAt', '>=', cutoff)
+    let ordersQuery = firestore.collection('orders').where('createdAt', '>=', cutoff);
+    if (rangeEnd) ordersQuery = ordersQuery.where('createdAt', '<', rangeEnd);
+    const snapshot = await ordersQuery
       .orderBy('createdAt', 'desc')
       .limit(2000)
       .get();
@@ -59,7 +46,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // renders fewer bars than the selected range instead of a $0 bar for
     // days with no revenue (e.g. "7 Days" showing only 5 bars).
     const daily: Record<string, number> = {};
-    for (let d = new Date(cutoff); d <= new Date(); d.setDate(d.getDate() + 1)) {
+    const fillEnd = rangeEnd ? new Date(rangeEnd.getTime() - 1) : new Date();
+    for (let d = new Date(cutoff); d <= fillEnd; d.setDate(d.getDate() + 1)) {
       daily[startOfDay(d).toISOString().split('T')[0]] = 0;
     }
     const monthly: Record<string, number> = {};
