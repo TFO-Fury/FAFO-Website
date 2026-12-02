@@ -352,7 +352,7 @@ function SpecPopularityChart({ data }: { data: SpecPopularity }) {
         <div>
           <h3 className="text-xs font-black uppercase tracking-widest text-white/40">Spec Popularity</h3>
           <p className="text-[10px] font-bold text-white/20 mt-1">
-            % of active players on each spec, last {data.windowDays} days ({data.activePlayers} active player{data.activePlayers === 1 ? '' : 's'})
+            % of active players on each spec, last {data.windowDays} days ({data.activePlayers} active player{data.activePlayers === 1 ? '' : 's'}, staff excluded)
           </p>
         </div>
       </div>

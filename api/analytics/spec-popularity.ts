@@ -19,6 +19,7 @@ import { SPEC_TO_CLASS } from '../_lib/wow-classes.js';
 
 const WINDOW_DAYS = 30;
 const DAY_MS = 86400000;
+const STAFF_ROLES = new Set(['owner', 'admin']);
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
@@ -41,6 +42,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     let activePlayers = 0;
     await Promise.all(activeUsersSnap.docs.map(async userDoc => {
+      // Staff (owner + admins, which includes the trusted tester) test many specs,
+      // which would skew a chart meant to show what customers play.
+      if (STAFF_ROLES.has(userDoc.data().role)) return;
       const pingsSnap = await userDoc.ref.collection('pings')
         .where('at', '>=', cutoff)
         .get();
