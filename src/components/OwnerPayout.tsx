@@ -46,7 +46,7 @@ const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { mo
 // Fetches one cycle's payout data. Shared by the main (cycle-switchable) view
 // and the fixed Last Payout Period section below it, which always loads
 // independently of whichever cycle is selected above.
-function usePayoutData(cycle: Cycle | 'lastCycle') {
+function usePayoutData(cycle: Cycle | 'lastCycle', back = 1) {
   const [data, setData] = useState<PayoutData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +58,7 @@ function usePayoutData(cycle: Cycle | 'lastCycle') {
       setError(null);
       try {
         const token = await getAuth().currentUser?.getIdToken();
-        const res = await fetch(`/api/analytics/payout?cycle=${cycle}`, {
+        const res = await fetch(`/api/analytics/payout?cycle=${cycle}${cycle === 'lastCycle' ? `&back=${back}` : ''}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         });
         if (!res.ok) throw new Error(`Payout API ${res.status}`);
@@ -72,7 +72,7 @@ function usePayoutData(cycle: Cycle | 'lastCycle') {
     }
     load();
     return () => { cancelled = true; };
-  }, [cycle]);
+  }, [cycle, back]);
 
   return { data, loading, error };
 }
@@ -80,7 +80,10 @@ function usePayoutData(cycle: Cycle | 'lastCycle') {
 export default function OwnerPayout() {
   const [cycle, setCycle] = useState<Cycle>('cycle21');
   const { data, loading, error } = usePayoutData(cycle);
-  const lastCycle = usePayoutData('lastCycle');
+  const lastCycle = usePayoutData('lastCycle', 1);
+  const cycle2Ago = usePayoutData('lastCycle', 2);
+  const cycle3Ago = usePayoutData('lastCycle', 3);
+  const pastCycles = [lastCycle, cycle2Ago, cycle3Ago];
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
@@ -161,47 +164,48 @@ export default function OwnerPayout() {
         </div>
       )}
 
-      {/* The previous, already-closed 21st-21st cycle - frozen. Always shown regardless
-          of the cycle toggle above, and only changes once a month, the moment the 21st
-          rolls the current cycle over - not day to day, so it stays put while it's
-          actually being paid out. */}
+      {/* The last three already-closed 21st-21st cycles, newest first - frozen. Always
+          shown regardless of the cycle toggle above, and only change once a month, the
+          moment the 21st rolls the current cycle over. */}
       <div className="pt-2">
-        <h2 className="text-lg font-black uppercase tracking-[0.2em] text-white/80 mb-4">Last Payout Period</h2>
+        <h2 className="text-lg font-black uppercase tracking-[0.2em] text-white/80 mb-4">Last Payout Periods</h2>
 
-        {lastCycle.loading && !lastCycle.data && <div className="h-48 bg-white/5 rounded-2xl animate-pulse" />}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {pastCycles.map((p, i) => (
+            <div key={i} className={`bg-white/[0.02] border border-white/[0.04] rounded-2xl p-5 space-y-4 transition-opacity ${p.loading && p.data ? 'opacity-50' : ''}`}>
+              {p.loading && !p.data && <div className="h-72 bg-white/5 rounded-xl animate-pulse" />}
 
-        {!lastCycle.loading && lastCycle.error && (
-          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm">{lastCycle.error}</div>
-        )}
+              {!p.loading && p.error && (
+                <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-sm">{p.error}</div>
+              )}
 
-        {!lastCycle.error && lastCycle.data && (
-          <div className={`bg-white/[0.02] border border-white/[0.04] rounded-2xl p-5 space-y-5 transition-opacity ${lastCycle.loading ? 'opacity-50' : ''}`}>
-            <h3 className="text-xs font-black uppercase tracking-widest text-white/40">
-              {fmtDay(lastCycle.data.periodStart)} – {fmtDay(lastCycle.data.periodEnd)}
-            </h3>
-
-            <div className="max-w-sm">
-              <PayoutColumn
-                label="Last Cycle"
-                sublabel="Final, closed"
-                revenue={lastCycle.data.revenue}
-                paypalFees={lastCycle.data.earned.paypalFees}
-                netAfterPayPal={lastCycle.data.earned.netAfterPayPal}
-                owner1={lastCycle.data.earned.owner1Payout}
-                owner2={lastCycle.data.earned.owner2Payout}
-                fafoAllocation={lastCycle.data.earned.fafoAllocation}
-                fafoReserve={lastCycle.data.earned.fafoReserve}
-                amountNeededToUnlock={lastCycle.data.earned.amountNeededToUnlock}
-                unlocked={lastCycle.data.earned.payoutsUnlocked}
-                accent
-              />
+              {!p.error && p.data && (
+                <>
+                  <h3 className="text-xs font-black uppercase tracking-widest text-white/40">
+                    {fmtDay(p.data.periodStart)} – {fmtDay(p.data.periodEnd)}
+                  </h3>
+                  <PayoutColumn
+                    label={i === 0 ? 'Last Cycle' : `${i + 1} Cycles Ago`}
+                    sublabel="Final, closed"
+                    revenue={p.data.revenue}
+                    paypalFees={p.data.earned.paypalFees}
+                    netAfterPayPal={p.data.earned.netAfterPayPal}
+                    owner1={p.data.earned.owner1Payout}
+                    owner2={p.data.earned.owner2Payout}
+                    fafoAllocation={p.data.earned.fafoAllocation}
+                    fafoReserve={p.data.earned.fafoReserve}
+                    amountNeededToUnlock={p.data.earned.amountNeededToUnlock}
+                    unlocked={p.data.earned.payoutsUnlocked}
+                    accent={i === 0}
+                  />
+                  <p className="text-[10px] font-bold text-white/20 pt-3 border-t border-white/5">
+                    {fmt(p.data.revenue)} revenue, {p.data.paidTransactions} paid transaction{p.data.paidTransactions === 1 ? '' : 's'}.
+                  </p>
+                </>
+              )}
             </div>
-
-            <p className="text-[10px] font-bold text-white/20 pt-4 border-t border-white/5">
-              {fmt(lastCycle.data.revenue)} revenue and {lastCycle.data.paidTransactions} paid transaction{lastCycle.data.paidTransactions === 1 ? '' : 's'} for the full {fmtDay(lastCycle.data.periodStart)} – {fmtDay(lastCycle.data.periodEnd)} cycle.
-            </p>
-          </div>
-        )}
+          ))}
+        </div>
       </div>
     </div>
   );

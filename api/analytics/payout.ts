@@ -16,6 +16,7 @@ import { countedAmount, buildPayout } from '../_lib/payout.js';
 //                   a month, the moment the 21st rolls the current cycle
 //                   over, not day to day like a rolling window would (that
 //                   was the first version of this - wrong, see git history).
+//                   &back=N (1-12) picks an earlier closed cycle.
 
 const DAY_MS = 86400000;
 
@@ -63,7 +64,7 @@ function dayKey(d: Date): string {
   return `${y}-${pad(m)}-${pad(day)}`;
 }
 
-function periodFor(cycle: 'cycle21' | 'calendar' | 'lastCycle', now: Date): { start: Date; end: Date } {
+function periodFor(cycle: 'cycle21' | 'calendar' | 'lastCycle', now: Date, back = 1): { start: Date; end: Date } {
   const anchorDay = cycle === 'calendar' ? 1 : 21;
   const { y, m, day } = easternParts(now);
   let startY = y, startM = m;
@@ -72,14 +73,16 @@ function periodFor(cycle: 'cycle21' | 'calendar' | 'lastCycle', now: Date): { st
     if (startM === 0) { startM = 12; startY -= 1; }
   }
   // startY/startM/anchorDay is the CURRENT cycle's start. lastCycle steps
-  // back one more month and uses that same boundary as ITS end - so it's
-  // always the one full cycle immediately before the one in progress.
+  // back `back` months (1 = the full cycle immediately before the one in
+  // progress, 2 = the one before that, ...) and ends one month later.
   if (cycle === 'lastCycle') {
-    let prevM = startM - 1, prevY = startY;
-    if (prevM === 0) { prevM = 12; prevY -= 1; }
-    const start = ownerMidnightUTC(prevY, prevM, anchorDay);
-    const end = ownerMidnightUTC(startY, startM, anchorDay);
-    return { start, end };
+    const shift = (y: number, m: number, by: number) => {
+      const idx = y * 12 + (m - 1) - by;
+      return { y: Math.floor(idx / 12), m: (idx % 12) + 1 };
+    };
+    const s0 = shift(startY, startM, back);
+    const e0 = shift(startY, startM, back - 1);
+    return { start: ownerMidnightUTC(s0.y, s0.m, anchorDay), end: ownerMidnightUTC(e0.y, e0.m, anchorDay) };
   }
   const start = ownerMidnightUTC(startY, startM, anchorDay);
   const endM = startM === 12 ? 1 : startM + 1;
@@ -98,8 +101,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const cycle = req.query.cycle === 'calendar' ? 'calendar' : req.query.cycle === 'lastCycle' ? 'lastCycle' : 'cycle21';
+    // How many closed cycles back, for lastCycle only (1 = most recent). Capped so
+    // this can't be used to scan arbitrarily far.
+    const back = Math.min(12, Math.max(1, parseInt(String(req.query.back || '1'), 10) || 1));
     const now = new Date();
-    const { start, end } = periodFor(cycle, now);
+    const { start, end } = periodFor(cycle, now, back);
 
     const daysInPeriod = Math.round((end.getTime() - start.getTime()) / DAY_MS);
     const daysElapsed = Math.min(
