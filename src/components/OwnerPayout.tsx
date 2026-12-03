@@ -229,7 +229,7 @@ function PayoutColumn({
       <div className="grid grid-cols-2 gap-x-4 gap-y-2">
         <StatLine label={revenueLabel || 'Revenue'} value={fmt(revenue)} />
         <StatLine label="Net After PayPal/Fees" value={fmt(Math.max(0, netAfterPayPal - fafoAllocation))} />
-        <StatLine label="FAFO Operating Budget Funded" value={fmt(fafoAllocation)} />
+        <div className="col-span-2"><StatLine label="FAFO Minimum Operating Budget" value={fmt(fafoAllocation)} /></div>
       </div>
 
       <div className="pt-3 border-t border-white/5 grid grid-cols-2 gap-3">
